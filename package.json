@@ -1,0 +1,13 @@
+{
+  "name": "burgo-de-las-cronicas",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Mundo virtual medieval en pixel art para la audiencia de VidigozTV",
+  "scripts": {
+    "dev": "live-server --port=5173 --no-browser --watch=index.html,config.js,js,data",
+    "start": "live-server --port=5173"
+  },
+  "devDependencies": {
+    "live-server": "^1.2.2"
+  }
+}

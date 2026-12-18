@@ -1,0 +1,7 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "type": "chrome", "request": "launch", "name": "Burgo en Chrome", "url": "http://localhost:5173", "webRoot": "${workspaceFolder}" },
+    { "type": "chrome", "request": "launch", "name": "Jugador 2 (otra pestaña)", "url": "http://localhost:5173/?jugador=2", "webRoot": "${workspaceFolder}" }
+  ]
+}

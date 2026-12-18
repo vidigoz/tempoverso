@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Burgo de las Crónicas</title>
+<meta name="claude:search" content="Prototipo de mundo virtual medieval multijugador en pixel art, con plaza del cadalso, capilla, mercado, arcade de un inventor del futuro y aldeanos con diálogos. Cada persona crea su personaje con un editor de rostro detallado tipo Mii (forma de cara, ojos, cejas, nariz, boca, barba, cicatrices, peinado) y elige ropa, calzado y accesorios; luego camina por un pueblo con biblioteca de historias y taberna con chat. Estilo RPG clásico 2D con interfaz de manuscrito iluminado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya:ital,wght@0,400;0,700;1,400&family=Alegreya+Sans:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: RPG clásico para adultos, sobrio y cálido; la interfaz es un códice, el mundo es pixel art.
+   IDEA: un manuscrito iluminado que se abre sobre un pueblo de 16 bits.
+   PICTURE: el pueblo pixel a pantalla completa; en el creador, el retrato enmarcado en oro.
+   COLOUR and TYPE: verde musgo y piedra en el mundo; pergamino, tinta y rojo bermellón en los paneles; Cinzel y Alegreya para leer, Pixelify Sans para nombres en el mundo.
+   LAYOUT: barra fina, mundo completo, paneles de pergamino que se abren al entrar a cada edificio. */
+:root{color-scheme:light dark;--bg:#1b2b19;--ink:#f3efe4;--panel:light-dark(#f1e7cf,#221c16);--pink:light-dark(#2a2118,#efe6d4);--line:light-dark(#cbb98f,#4d4232);--red:#a8271d;--gold:#b8892b;--muted:light-dark(#6d5e45,#b3a68c);--chip:light-dark(#fbf5e6,#2c251d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select{font:inherit}
+button{min-height:44px;border-radius:10px;border:0;cursor:pointer;padding:0 16px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e8b44a;outline-offset:2px}
+canvas.px{image-rendering:pixelated;image-rendering:crisp-edges}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;gap:12px;padding:8px max(2vw,12px);background:#14200f;color:#f3efe4;flex-wrap:wrap}
+.bar h1{font-size:20px;flex:1;min-width:170px}
+.pill{font-size:14px;background:#ffffff14;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.bar button{background:#ffffff1a;color:#f3efe4;min-height:38px;display:flex;align-items:center;gap:8px}
+#barFace{width:28px;height:28px;border-radius:6px;border:1px solid var(--gold)}
+@media(max-width:480px){.bar h1{font-size:17px}.bar .lbl{display:none}}
+</style>
+<header class="bar">
+  <h1>Burgo de las Crónicas</h1>
+  <span class="pill" id="online">Solo tú en el burgo</span>
+  <button id="btnHero" type="button"><canvas id="barFace" class="px" width="64" height="64"></canvas><span class="lbl">Mi personaje</span></button>
+</header>
+
+<style>
+#stage{position:relative;flex:1;overflow:hidden;touch-action:none;background:#2c4a24}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#14200fe6;color:#f3efe4;border:1px solid #e8b44a;padding:8px 10px 8px 16px;border-radius:12px;display:none;align-items:center;gap:12px;white-space:nowrap;font-family:"Pixelify Sans",sans-serif}
+#hint button{background:#e8b44a;color:#1a1408;font-weight:700;min-height:40px}
+#help{transition:opacity .6s;pointer-events:none;position:absolute;left:12px;top:12px;background:#14200fcc;color:#e9e3d3;font-size:13px;padding:8px 12px;border-radius:10px;max-width:280px}
+#dlg{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));background:#f1e7cf;color:#2a2118;border:3px double #b8892b;border-radius:12px;padding:10px 12px;display:none;gap:12px;align-items:center;box-shadow:0 10px 30px #0007}
+#dlg.on{display:flex}#dlg canvas{width:56px;height:56px;border-radius:6px;border:1px solid #b8892b;flex:none}#dlg b{font-family:Cinzel,serif;color:#a8271d;margin-right:8px}#dlg i{color:#6d5e45;font-size:14px}#dlg p{margin:2px 0 0;font-family:Alegreya,serif;font-size:17px;line-height:1.35}#dlg button{background:none;color:#2a2118;font-size:22px;padding:0 8px;align-self:flex-start;min-height:36px}
+#toast{position:absolute;right:12px;top:12px;background:#14200fe6;color:#f3efe4;padding:8px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:60%}
+</style>
+<main id="stage">
+  <canvas id="cv"></canvas>
+  <div id="help">WASD o flechas para caminar, o toca el suelo. Toca a la gente del burgo para hablar con ella. E para entrar o interactuar.</div>
+  <div id="hint"><span id="hintTxt"></span><button id="hintBtn" type="button">Entrar</button></div>
+  <div id="toast"></div>
+  <div id="dlg" role="status"><canvas id="dlgC" class="px" width="64" height="64"></canvas><div><b id="dlgN"></b><i id="dlgO"></i><p id="dlgT"></p></div><button id="dlgX" type="button" aria-label="Cerrar diálogo">×</button></div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:#0b0f08b8;display:none;align-items:center;justify-content:center;padding:14px;z-index:10}
+.ov.on{display:flex}
+.card{background:var(--panel);color:var(--pink);border-radius:14px;width:min(760px,100%);max-height:calc(100dvh - 28px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px #0008;border:1px solid var(--line);outline:3px double var(--gold);outline-offset:-9px}
+.card header{display:flex;align-items:center;gap:12px;padding:20px 22px 8px}
+.card header h2{font-size:clamp(24px,4vw,34px);flex:1;color:var(--red)}
+.x{background:transparent;color:var(--pink);font-size:26px;padding:0 10px}
+.body{padding:4px 22px 22px;overflow:auto}
+.sub{color:var(--muted);font-size:14px;margin:0 0 12px}
+.primary{background:var(--red);color:#fff;font-weight:700}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--pink)}
+.frame{border:3px double var(--gold);padding:5px;border-radius:6px;background:#3b2430;display:inline-block}
+.frame canvas{display:block;width:100%;height:auto}
+.frame canvas[hidden]{display:none}
+</style>
+
+<style>
+#ovHero .card{width:min(1040px,100%)}
+.cre{display:grid;grid-template-columns:260px minmax(0,1fr);gap:22px}
+.cre-l{display:flex;flex-direction:column;gap:12px}
+.cre-l .frame{width:100%}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-height:38px;padding:0 8px;white-space:nowrap;background:var(--chip);border:1px solid var(--line);color:var(--pink);font-size:14px}.seg button[aria-pressed=true]{border-color:var(--red);color:var(--red);font-weight:700}
+.frame canvas.fig{width:auto;height:min(48vh,396px);margin:0 auto}
+.walk{display:flex;align-items:flex-end;gap:12px}
+.walk canvas{width:80px;height:120px;background:#4f7a3a;border-radius:8px;border:1px solid var(--line)}
+.walk p{margin:0;font-size:13px;color:var(--muted)}
+.fl{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
+.fl input,.fl select{font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--pink);padding:0 12px;font-weight:400}
+.btns{display:flex;gap:8px}.btns button{flex:1}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tab{flex:none;background:transparent;color:var(--pink);border:1px solid transparent;min-height:40px;font-family:Cinzel,serif;font-weight:600;font-size:14px}
+.tab[aria-selected=true]{border-color:var(--gold);background:var(--chip);color:var(--red)}
+.sec{margin-bottom:16px}.sec h3{font-size:15px;margin-bottom:8px;font-family:"Alegreya Sans",sans-serif;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.op{background:var(--chip);border:2px solid var(--line);color:var(--pink);padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;line-height:1.15;min-height:0;border-radius:10px}
+.op canvas{width:60px;height:60px;object-fit:contain;background:#3b2430;border-radius:6px}
+.op.spr canvas{background:#4f7a3a}
+.op[aria-pressed=true]{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.sws{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px var(--line)}
+.sw[aria-pressed=true]{border-color:var(--chip);box-shadow:0 0 0 3px var(--red)}
+.adj{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px}
+.adj span{flex:1}.adj button{min-width:44px;padding:0;background:var(--chip);border:1px solid var(--line);color:var(--pink);font-size:20px}
+.adj b{width:28px;text-align:center}
+@media(max-width:720px){.seg{grid-column:1/-1}.frame canvas.fig{height:300px}.tabs{flex-wrap:nowrap;overflow-x:auto}.btns{grid-column:1/-1}.cre{grid-template-columns:1fr}.cre-l{display:flex}.cre-l .frame{align-self:center}.walk canvas{width:60px;height:90px}}
+</style>
+<div class="ov" id="ovHero" role="dialog" aria-modal="true" aria-labelledby="tHero">
+  <div class="card">
+    <header><h2 id="tHero">Forja tu personaje</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body">
+      <div class="cre">
+        <div class="cre-l">
+          <div class="seg" role="group" aria-label="Vista"><button type="button" id="vFig" aria-pressed="true">Cuerpo entero</button><button type="button" id="vFace" aria-pressed="false">Rostro</button></div>
+          <div class="frame" id="preFrame"><canvas id="pFig" class="px fig" width="104" height="198"></canvas><canvas id="pBig" class="px" width="64" height="64" hidden></canvas></div>
+          <div class="walk"><canvas id="pWalk" class="px" width="20" height="30"></canvas><p>Así caminarás por el burgo.</p></div>
+          <label class="fl">Nombre<input id="hName" maxlength="18" placeholder="Ej. Sancho de Tecate" autocomplete="off"></label>
+          <label class="fl">Oficio<select id="hOf"></select></label>
+          <div class="btns"><button class="ghost" id="hRand" type="button">Al azar</button><button class="primary" id="hSave" type="button">Entrar al burgo</button></div>
+        </div>
+        <div>
+          <div class="tabs" role="tablist" id="tabs"></div>
+          <div id="tabBody"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.prof{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:end}
+.prof .frame canvas.fig{height:min(60vh,396px)}
+.prof h3{font-size:30px;margin-top:10px}.prof p{margin:6px 0 0;color:var(--muted)}
+.mini{width:96px}
+@media(max-width:560px){.prof{grid-template-columns:1fr;justify-items:center;text-align:center}.prof .frame canvas.fig{height:300px}}
+</style>
+<div class="ov" id="ovProf" role="dialog" aria-modal="true" aria-labelledby="tProf">
+  <div class="card" style="width:min(620px,100%)">
+    <header><h2 id="tProf">Viajero</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body"><div class="prof"><div class="frame"><canvas id="profFig" class="px fig" width="104" height="198"></canvas></div><div><div class="frame mini"><canvas id="profC" class="px" width="64" height="64"></canvas></div><h3 id="profN"></h3><p id="profO"></p><p id="profZ"></p></div></div></div>
+  </div>
+</div>
+
+<style>
+.lib{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}
+.shelf{display:flex;flex-direction:column;gap:8px}
+.book{text-align:left;background:var(--chip);border:1px solid var(--line);color:var(--pink);padding:10px 12px;line-height:1.3}
+.book small{display:block;color:var(--muted)}
+.book[aria-pressed=true]{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+.read{font-family:Alegreya,Georgia,serif;font-size:18px;line-height:1.65;max-width:62ch}
+.read h3{font-size:26px;margin-bottom:4px}
+.read p:first-of-type::first-letter{font-family:Cinzel,serif;font-size:3.1em;float:left;line-height:.9;padding:4px 8px 0 0;color:var(--red)}
+@media(max-width:600px){.lib{grid-template-columns:1fr}.shelf{flex-direction:row;overflow-x:auto}.book{flex:none;width:200px}}
+</style>
+<div class="ov" id="ovLib" role="dialog" aria-modal="true" aria-labelledby="tLib">
+  <div class="card">
+    <header><h2 id="tLib">La Biblioteca</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body">
+      <p class="sub">Historias de muestra: aquí irán las que publicas en tu canal.</p>
+      <div class="lib"><div class="shelf" id="shelf"></div><article class="read" id="reader"></article></div>
+    </div>
+  </div>
+</div>
+
+<style>
+#ovTav .card{width:min(980px,100%)}
+.tavg{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:20px}
+.side{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}.side .frame canvas.fig{height:330px}.side b{font-family:Cinzel,serif;font-size:20px;color:var(--red);margin-top:6px}.side span{color:var(--muted);font-size:14px}.side h3{font-size:14px;margin-top:14px;font-family:"Alegreya Sans",sans-serif}
+.here{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.here button{padding:0;min-height:0;background:none;border-radius:6px}.here canvas{width:40px;height:40px;border-radius:6px;border:1px solid var(--gold);display:block}
+.msg button.pf{padding:0;min-height:0;background:none;border-radius:6px}
+@media(max-width:760px){.tavg{grid-template-columns:1fr}.side{order:-1;display:grid;grid-template-columns:auto 1fr;text-align:left;align-items:center;justify-items:start;column-gap:12px}.side .frame{grid-row:span 4}.side .frame canvas.fig{height:150px}.side h3{margin-top:4px}.here{justify-content:start}}
+#log{display:flex;flex-direction:column;gap:10px;min-height:240px;max-height:52dvh;overflow:auto;padding:4px 2px 10px}
+.msg{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start;line-height:1.4}
+.msg canvas{width:44px;height:44px;border-radius:6px;border:1px solid var(--gold)}
+.msg b{margin-right:6px;color:var(--red)}.msg time{color:var(--muted);font-size:13px;margin-left:6px;white-space:nowrap}
+.msg .del{background:transparent;color:var(--muted);min-height:28px;padding:0 6px;font-size:13px}
+.msg .of{color:var(--muted);font-size:13px;font-style:italic;margin-right:6px}
+.empty{color:var(--muted);font-style:italic}
+.say{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.say input{flex:1;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--pink);padding:0 12px}
+</style>
+<div class="ov" id="ovTav" role="dialog" aria-modal="true" aria-labelledby="tTav">
+  <div class="card">
+    <header><h2 id="tTav">Taberna del Jabalí</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body">
+      <p class="sub" id="tavSub">Charla con quienes estén en el burgo. Lo que digas también aparece sobre tu cabeza.</p>
+      <div class="tavg">
+        <div class="chat"><div id="log" aria-live="polite"></div>
+      <form class="say" id="sayF"><input id="sayIn" maxlength="200" placeholder="Alza tu jarra y di algo…" autocomplete="off"><button class="primary" type="submit">Decir</button></form></div>
+        <aside class="side"><div class="frame"><canvas id="tavFig" class="px fig" width="104" height="198"></canvas></div><b id="tavN"></b><span id="tavO"></span>
+          <h3>En la taberna ahora</h3><div id="tavHere" class="here"></div></aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="ovRosa" role="dialog" aria-modal="true" aria-labelledby="tRosa">
+  <div class="card">
+    <header><h2 id="tRosa">Posada de la Rosa · +18</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body">
+      <p>Las puertas siguen cerradas. Esta sala para adultos abrirá cuando el burgo tenga verificación de edad real y alguien que la modere.</p>
+      <p class="sub">Un botón de “tengo 18 años” no basta cuando tu audiencia llega desde Facebook.</p>
+    </div>
+  </div>
+</div>
+
+
+<style>
+.two{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start}
+.two .frame canvas.fig{height:min(46vh,330px)}
+.lore{font-family:Alegreya,Georgia,serif;font-size:17px;line-height:1.6;max-width:62ch}
+.lore p{margin:0 0 10px}
+.vote{position:relative;display:flex;align-items:center;gap:10px;width:100%;background:var(--chip);border:1px solid var(--line);color:var(--pink);margin-bottom:8px;overflow:hidden;text-align:left}
+.vote i{position:absolute;left:0;top:0;bottom:0;background:#a8271d22;transition:width .4s}
+.vote span{position:relative;flex:1;font-weight:700}.vote b{position:relative;font-variant-numeric:tabular-nums}
+.vote[aria-pressed=true]{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+.admin{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.admin button{flex:1}
+.note{font-size:14px;color:var(--muted);margin:8px 0 0}
+.wanted{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:6px}
+.wp{background:#efe0bc;color:#3b2414;border:1px solid #b8892b;padding:8px;text-align:center;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:4px;transform:rotate(-1deg)}
+.wp:nth-child(2n){transform:rotate(1.2deg)}.wp b{font-family:Cinzel,serif;color:#7a2430}.wp canvas{width:64px;height:64px;border:1px solid #6b4426}.wp.now{outline:2px solid #a8271d}
+.news{margin:0;padding:0;list-style:none}.news li{padding:8px 0;border-bottom:1px solid var(--line)}.news li b{color:var(--red)}
+.arc{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+#arcCv{width:100%;height:auto;border-radius:8px;border:3px double var(--gold);background:#2a1d22;display:block}
+.carts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.cart{background:var(--chip);border:1px solid var(--line);color:var(--pink);padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;line-height:1.2;min-height:0}
+.cart i{width:42px;height:28px;background:#5a5a62;border-radius:3px 3px 0 0;border-bottom:6px solid #3a3a40;display:block}
+.cart small{color:var(--muted);font-style:italic}.cart[aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.pow{font-family:"Pixelify Sans",sans-serif;color:#2e7d8a;margin:8px 0 0}
+@media(max-width:700px){.two,.arc{grid-template-columns:1fr}.two .frame{justify-self:center}.two .frame canvas.fig{height:260px}}
+</style>
+<div class="ov" id="ovCap" role="dialog" aria-modal="true" aria-labelledby="tCap">
+  <div class="card">
+    <header><h2 id="tCap">Capilla de Valdeluna</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body lore">
+      <p>Huele a cera y a piedra húmeda. En lo alto de la torre cuelga la campana que Inés, la hija del molinero, despertó la noche de los saqueadores.</p>
+      <p>Cuando alguien la toca, todo el burgo la escucha.</p>
+      <div class="admin"><button class="primary" id="bellBtn" type="button">Tocar la campana</button><button class="ghost" id="capRead" type="button">Leer la crónica</button></div>
+    </div>
+  </div>
+</div>
+<div class="ov" id="ovJuicio" role="dialog" aria-modal="true" aria-labelledby="tJui">
+  <div class="card" style="width:min(860px,100%)">
+    <header><h2 id="tJui">Juicio del Pueblo</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body">
+      <div class="two">
+        <div class="frame"><canvas id="reoFig" class="px fig" width="104" height="198"></canvas></div>
+        <div>
+          <p class="sub">Reo de muestra · el pueblo decide su sentencia</p>
+          <h3 id="reoN" style="font-size:28px;color:var(--red)"></h3>
+          <p id="reoC" class="lore" style="margin:8px 0 16px"></p>
+          <div id="votes"></div>
+          <p class="note" id="juiState"></p>
+          <div class="admin" id="juiAdmin" hidden><button class="primary" id="juiRun" type="button">Cumplir la sentencia ganadora</button><button class="ghost" id="juiNext" type="button">Llamar al siguiente reo</button></div>
+          <p class="note" id="juiNote">El verdugo cumple la sentencia cuando el Concejo lo ordena. Todos en el burgo lo verán en la plaza.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="ov" id="ovTab" role="dialog" aria-modal="true" aria-labelledby="tTab">
+  <div class="card">
+    <header><h2 id="tTab">Tablón del Pregonero</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body">
+      <p class="sub">Pregones de muestra: aquí irán los avisos de tu canal.</p>
+      <ul class="news">
+        <li><b>Crónica nueva.</b> «La campana de Valdeluna» ya está en la Biblioteca.</li>
+        <li><b>VidigozTV.</b> Cada semana llega una historia nueva del Tempoverso al canal.</li>
+        <li><b>Juicio del Pueblo.</b> El cadalso espera vuestro veredicto. Votad en la plaza.</li>
+        <li><b>Arcade del Sr. Milton.</b> El inventor promete juegos de «cajas que brillan». Se buscan topos voluntarios.</li>
+      </ul>
+      <h3 style="margin:18px 0 6px;font-size:18px">Bandos del Concejo</h3>
+      <ul class="news">
+        <li>Trata a los demás viajeros como quieres que te traten.</li>
+        <li>Nada de pregonar mercancías ajenas en la taberna.</li>
+        <li>La Posada de la Rosa sigue cerrada hasta nuevo aviso.</li>
+      </ul>
+      <h3 style="margin:18px 0 6px;font-size:18px">Se busca</h3>
+      <div class="wanted" id="wanted"></div>
+    </div>
+  </div>
+</div>
+<div class="ov" id="ovArc" role="dialog" aria-modal="true" aria-labelledby="tArc">
+  <div class="card" style="width:min(900px,100%)">
+    <header><h2 id="tArc">Arcade del Sr. Milton</h2><button class="x" data-close type="button" aria-label="Cerrar">×</button></header>
+    <div class="body">
+      <div class="arc">
+        <div><canvas id="arcCv" class="px" width="160" height="100"></canvas><p class="pow" id="arcPow"></p></div>
+        <div class="lore">
+          <p>El Sr. Milton cayó al burgo en un salto del Tempoverso, con una mochila, dos consolas, una de 8 bits y otra de 16, y un televisor que nadie sabe cómo cargó.</p>
+          <p>Como aquí no hay enchufes, construyó una rueda donde los topos corren y generan electricidad. Él jura que los topos lo disfrutan.</p>
+          <h3 style="font-size:16px;margin-top:12px">Cartuchos</h3>
+          <div class="carts" id="carts"></div>
+          <p class="note">Los minijuegos llegarán pronto. Elige un cartucho para verlo en la pantalla.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 1) configuración (modo local o Supabase) y capa de servidor -->
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/backend.js"></script>
+<!-- 2) contenido editable -->
+<script src="data/contenido.js"></script>
+<!-- 3) motor del juego -->
+<script src="js/art.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

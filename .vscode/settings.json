@@ -1,0 +1,6 @@
+{
+  "liveServer.settings.port": 5173,
+  "editor.formatOnSave": false,
+  "files.associations": { "*.js": "javascript" },
+  "search.exclude": { "node_modules": true }
+}
